@@ -103,8 +103,9 @@ impl CabVerifyParts {
     /// Verifies a CAB file using the provided `PkiEnvironment` and `CertificationPathSettings`, both
     /// of which can usually simply be default instances.
     ///
-    /// The environment will be augmented to include a `TaSource` containing current trust anchors and a
-    /// `CertSource` containing files extracted from a `SignedData` message.
+    /// The environment will be augmented to include a `TaSource` containing current trust anchors.
+    /// Intermediate certificates come only from the `SignedData` messages; any the environment holds
+    /// are not used.
     ///
     /// The certificates of the CAB signer and the timestamp signer are validated at the genTime
     /// asserted in the (verified) RFC 3161 timestamp rather than at the time of interest from `cps`,
