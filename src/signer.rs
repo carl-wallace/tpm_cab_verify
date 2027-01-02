@@ -14,8 +14,8 @@ use sha2::{Digest, Sha256};
 
 use crate::{roots::get_msft_roots, CabVerifyParts, Error, Result};
 use certval::{
-    CertFile, CertSource, CertVector, CertificationPathResults, CertificationPathSettings,
-    PDVCertificate, PkiEnvironment, TimeOfInterest,
+    prepare_paths, CertificationPathResults, CertificationPathSettings, PDVCertificate,
+    PkiEnvironment, TimeOfInterest,
 };
 use cms::signed_data::SignerIdentifier;
 use const_oid::db::rfc5280::{ID_CE_SUBJECT_KEY_IDENTIFIER, ID_KP_CODE_SIGNING};
@@ -134,30 +134,16 @@ impl CabVerifyParts {
         let msft_roots = get_msft_roots()?;
         pe.add_trust_anchor_source(Box::new(msft_roots));
 
-        let mut cert_source = CertSource::default();
+        let mut intermediates = vec![];
         for cert in certs {
             if cert != signer_cert {
-                let cf = CertFile {
-                    filename: "".to_string(),
-                    bytes: cert.to_der()?,
-                };
-                cert_source.push(cf);
+                intermediates.push(cert.to_der()?);
             }
         }
-        if let Err(e) = cert_source.initialize(&cps) {
-            error!("Failed to initialize cert source: {}", e);
-            return Err(Error::Certval(e));
-        }
-        cert_source.find_all_partial_paths(pe, &cps);
-
-        pe.add_certificate_source(Box::new(cert_source));
 
         let signer_cert_pdv = PDVCertificate::try_from(signer_cert.to_der()?.as_slice())?;
 
-        let mut paths = vec![];
-        pe.get_paths_for_target(&signer_cert_pdv, &mut paths, 0, cps.get_time_of_interest())?;
-
-        for path in paths {
+        for path in prepare_paths(pe, &cps, &signer_cert_pdv, &intermediates)? {
             let mut cpr = CertificationPathResults::new();
             if pe.validate_path(pe, &cps, &path, &mut cpr).is_ok() {
                 return Ok(());
